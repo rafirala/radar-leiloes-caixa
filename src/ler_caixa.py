@@ -6,11 +6,13 @@ Saída: dados/imoveis.csv
 Uso: python src/ler_caixa.py
 """
 import csv
+import datetime as dt
 import re
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 BRUTO = RAIZ / "dados" / "bruto"
+DIAS_MAX = 7  # lista mais velha que isso fica fora do radar: os imóveis já saíram do site da Caixa
 
 
 def numero_br(txt):
@@ -71,8 +73,14 @@ def main():
     todos = []
     for a in arquivos:
         lote = ler_arquivo(a)
+        data = dt.datetime.strptime(lote[0]["data_lista"], "%d/%m/%Y").date()
+        if (dt.date.today() - data).days > DIAS_MAX:
+            print(f"{a.name}: lista de {data:%d/%m/%Y}, velha demais, fora do radar")
+            continue
         print(f"{a.name}: {len(lote)} imóveis")
         todos += lote
+    if not todos:
+        raise SystemExit("Nenhuma lista recente.")
     with open(RAIZ / "dados" / "imoveis.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(todos[0]))
         w.writeheader()

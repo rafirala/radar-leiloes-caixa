@@ -125,6 +125,9 @@ const brl = v => v == null ? "—" : "R$ " + Math.round(v).toLocaleString("pt-BR
 const FAIXAS = [[60, "--n4", "60 ou mais"], [45, "--n3", "45 a 59"], [30, "--n2", "30 a 44"], [0, "--n1", "abaixo de 30"]];
 const faixa = n => FAIXAS.find(f => n >= f[0]);
 const IM = D.imoveis;
+const LISTAS = Object.entries(D.listas).sort().map(([uf, d]) => `${uf} ${d}`).join(", ");
+const FORA = ["PR", "SC", "SP"].filter(uf => !D.listas[uf]);
+[...$("f-uf").options].forEach(o => { if (FORA.includes(o.value)) { o.disabled = true; o.text = o.value + " (sem lista recente)"; } });
 let sel = null;
 
 function opcoes(id, valores, todos) { $(id).innerHTML = `<option value="">${todos}</option>` + valores.map(v => `<option>${v}</option>`).join(""); }
@@ -216,8 +219,8 @@ function lista(F) {
   }));
 }
 
-$("lede").textContent = `${IM.length.toLocaleString("pt-BR")} imóveis da lista oficial da Caixa de ${D.data_lista}, cada um com uma nota de oportunidade explicada. Filtre, passe o mouse nos pontos e abra o imóvel no site da Caixa.`;
-$("rodape").textContent = `Projeto independente, sem vínculo com a Caixa. Lista da Caixa de ${D.data_lista} · preço de mercado: FipeZAP (FIPE/Zap) · localização: OpenStreetMap (Nominatim) · ferramenta de estudo de Rafael Irala.`;
+$("lede").textContent = `${IM.length.toLocaleString("pt-BR")} imóveis das listas oficiais da Caixa (${LISTAS}), cada um com uma nota de oportunidade explicada. Filtre, passe o mouse nos pontos e abra o imóvel no site da Caixa.${FORA.length ? ` Fora do radar até chegar lista nova: ${FORA.join(", ")}.` : ""}`;
+$("rodape").textContent = `Projeto independente, sem vínculo com a Caixa. Listas da Caixa: ${LISTAS} · preço de mercado: FipeZAP (FIPE/Zap) · localização: OpenStreetMap (Nominatim) · ferramenta de estudo de Rafael Irala.`;
 ["f-uf"].forEach(id => $(id).addEventListener("change", () => { montarFiltros(); desenhar(true); }));
 ["f-cidade", "f-tipo", "f-fin", "f-dest"].forEach(id => $(id).addEventListener("change", () => desenhar(true)));
 $("f-preco").addEventListener("input", () => desenhar(false));

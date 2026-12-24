@@ -116,9 +116,9 @@ def main():
     for s in saida:
         s["destaque"] = s["nota"] >= corte
         s["conferir"] = bool((s["area"] or 0) > 300 or (s["preco"] or 0) > 1_000_000)
-    data_lista = imoveis[0].get("data_lista", "") if imoveis else ""
+    listas = {x["uf"]: x["data_lista"] for x in imoveis}  # data da lista de cada estado
     (RAIZ / "docs").mkdir(exist_ok=True)
-    (RAIZ / "docs" / "dados_mapa.json").write_text(json.dumps({"data_lista": data_lista, "imoveis": saida},
+    (RAIZ / "docs" / "dados_mapa.json").write_text(json.dumps({"listas": listas, "imoveis": saida},
                                                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{len(saida)} imóveis | localizados: {sum(1 for s in saida if s['lat'])} | destaques (nota ≥ {corte}): {sum(s['destaque'] for s in saida)} | conferir: {sum(s['conferir'] for s in saida)}")
     for s in saida[:8]:

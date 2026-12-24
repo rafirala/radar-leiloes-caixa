@@ -31,13 +31,13 @@ Se o imóvel está ocupado, se há dívidas de IPTU ou de condomínio e quem pag
 
 ## Como atualizar
 
-Todo dia às 06:00 o `src/baixar_caixa.py` pede as três listas oficiais, uma requisição simples por estado:
+Todo dia o `src/baixar_caixa.py` pede as listas oficiais, uma requisição simples por estado e um estado por hora (SC 6h, SP 7h, PR 8h):
 `https://venda-imoveis.caixa.gov.br/listaweb/Lista_imoveis_PR.csv` (e SC, SP), salvas em `dados/bruto/`.
 A Caixa protege o site contra robôs; se a resposta vier da proteção e não da planilha, o arquivo antigo fica e nada
 é publicado. A ferramenta não tenta contornar essa proteção.
 
-Às 06:05 o `src/publicar_auto.py` confere se a lista é mais nova que a publicada, roda as etapas abaixo e publica
-no GitHub Pages. Se o total de imóveis cair mais de 30% de um dia para o outro, ele não publica (algo veio errado).
+Às 08:05 o `src/publicar_auto.py` confere se há lista nova, deixa fora do site o estado com lista de mais de 7 dias, roda as etapas abaixo e publica
+no GitHub Pages. Se os imóveis de um estado caírem mais de 30% de um dia para o outro, ele não publica (algo veio errado).
 
 Para rodar à mão:
 

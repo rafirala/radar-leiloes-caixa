@@ -2,7 +2,8 @@
 
 Salva em dados/bruto/Lista_imoveis_{UF}.csv.
 Usa o curl do Windows, com verificação de certificado ligada (23/10: testado, a Caixa entrega a planilha normal).
-Uso: python src/baixar_caixa.py
+Uso: python src/baixar_caixa.py [UF ...]   (sem UF, pede os três; a Caixa costuma barrar pedidos seguidos,
+por isso as tarefas do dia pedem um estado por hora)
 """
 import datetime
 import os
@@ -21,14 +22,15 @@ URLS = {
 }
 
 
-def baixar_estados():
+def baixar_estados(ufs):
     BRUTO.mkdir(parents=True, exist_ok=True)
     agora = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     print(f"[{agora}] Iniciando download das listas da Caixa...")
 
     erros = []
 
-    for uf, url in URLS.items():
+    for uf in ufs:
+        url = URLS[uf]
         destino = BRUTO / f"Lista_imoveis_{uf}.csv"
         try:
             cmd = ["curl.exe", "-s", "--max-time", "60", url]
@@ -76,5 +78,5 @@ def baixar_estados():
 
 
 if __name__ == "__main__":
-    baixar_estados()
+    baixar_estados(sys.argv[1:] or list(URLS))
 

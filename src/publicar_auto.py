@@ -1,19 +1,23 @@
 """Publica o radar sozinho quando a Caixa solta lista nova (pedido do Rafael, 23/10/2026).
 
-Roda às 06:05 (tarefa do Windows "TARS Radar Publicar"), 5 min depois do download das 06:00 (baixar_caixa.py).
+Roda às 08:05 (tarefa do Windows "TARS Radar Publicar"), depois dos downloads das 6h, 7h e 8h (baixar_caixa.py).
 1. Confere as 3 planilhas em dados/bruto: são CSV da Caixa (não a página de bloqueio) e têm data de geração.
-2. Se nenhuma for mais nova que a lista publicada (docs/dados_mapa.json), para: "sem novidade".
+2. Se as listas recentes forem as mesmas já publicadas (docs/dados_mapa.json), para: "sem novidade".
+   Lista com mais de DIAS_MAX dias fica fora do site.
 3. Roda o radar inteiro: ler_caixa -> geocodificar -> oportunidades -> montar_mapa.
-4. Bom senso: se o total de imóveis cair mais de 30%, NÃO publica (algo veio errado).
+4. Bom senso: se os imóveis de um estado caírem mais de 30%, NÃO publica (algo veio errado).
 5. Commit só de docs/dados_mapa.json e docs/index.html e push (GitHub Pages atualiza sozinho).
 Resultado numa linha em dados/publicacao.log (o TARS lê no bom dia).
 """
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+from ler_caixa import DIAS_MAX
 
 RAIZ = Path(__file__).resolve().parent.parent
 BRUTO = RAIZ / "dados" / "bruto"
@@ -51,7 +55,8 @@ def data_planilha(uf):
 
 def rodar(*args):
     r = subprocess.run([sys.executable, *args], cwd=RAIZ, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+                       encoding="utf-8", errors="replace",
+                       env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     if r.returncode != 0:
         raise RuntimeError(f"{' '.join(args)} falhou: {(r.stderr or r.stdout)[-300:]}")
     return r.stdout
@@ -72,10 +77,14 @@ def main():
         return 1
 
     antes = json.loads(DADOS_SITE.read_text(encoding="utf-8"))
-    publicada = data_br(antes["data_lista"]) if antes.get("data_lista") else dt.date.min
-    nova = max(datas.values())
-    if nova <= publicada:
-        registrar(f"sem novidade: planilhas de {nova:%d/%m/%Y}, site já está com {publicada:%d/%m/%Y}.")
+    recentes = {uf: f"{d:%d/%m/%Y}" for uf, d in datas.items() if (dt.date.today() - d).days <= DIAS_MAX}
+    fora = [uf for uf in UFS if uf not in recentes]
+    resumo = ", ".join(f"{uf} {d}" for uf, d in recentes.items()) + (f"; FORA por lista velha: {', '.join(fora)}" if fora else "")
+    if not recentes:
+        registrar("ALERTA: nenhuma lista recente. Site mantido como estava.")
+        return 1
+    if recentes == antes.get("listas"):
+        registrar(f"sem novidade: {resumo}.")
         return 0
 
     try:
@@ -88,9 +97,11 @@ def main():
 
     depois = json.loads(DADOS_SITE.read_text(encoding="utf-8"))
     n_antes, n_depois = len(antes["imoveis"]), len(depois["imoveis"])
-    if n_antes and n_depois < n_antes * (1 - QUEDA_MAX):
+    conta = lambda d, uf: sum(i["uf"] == uf for i in d["imoveis"])
+    caiu = [uf for uf in recentes if conta(depois, uf) < conta(antes, uf) * (1 - QUEDA_MAX)]
+    if caiu:
         git("checkout", "--", "docs/dados_mapa.json", "docs/index.html")
-        registrar(f"ALERTA: imóveis caíram de {n_antes} para {n_depois} (mais de {QUEDA_MAX:.0%}). Nada publicado.")
+        registrar(f"ALERTA: imóveis de {', '.join(caiu)} caíram mais de {QUEDA_MAX:.0%}. Nada publicado.")
         return 1
 
     ids_antes = {i.get("id") for i in antes["imoveis"]}
@@ -98,12 +109,12 @@ def main():
     entraram, sairam = len(ids_depois - ids_antes), len(ids_antes - ids_depois)
     try:
         git("add", "docs/dados_mapa.json", "docs/index.html")
-        git("commit", "-m", f"Lista da Caixa de {nova:%d/%m/%Y} ({n_depois} imóveis)")
+        git("commit", "-m", f"Listas da Caixa: {resumo} ({n_depois} imóveis)")
         git("push")
     except RuntimeError as e:
         registrar(f"ERRO ao publicar: {e}. Radar atualizado no PC, não no site.")
         return 1
-    registrar(f"PUBLICADO lista de {nova:%d/%m/%Y}: {n_antes} -> {n_depois} imóveis (+{entraram} / -{sairam}).")
+    registrar(f"PUBLICADO {resumo}: {n_antes} -> {n_depois} imóveis (+{entraram} / -{sairam}).")
     return 0
 
 
